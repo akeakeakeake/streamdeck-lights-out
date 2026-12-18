@@ -111,14 +111,23 @@ async function brighten() {
 }
 
 function opendeckRunning() {
-	return readdirSync('/proc').some((pid) => {
-		if (!/^\d+$/.test(pid)) return false;
-		try {
-			return readFileSync(`/proc/${pid}/comm`, 'utf8').trim() === 'opendeck';
-		} catch {
-			return false; // process vanished between readdir and read
-		}
-	});
+	// /proc polling is Linux-only. Elsewhere (macOS, Windows) the caller
+	// cannot tell whether OpenDeck is alive, so assume it is gone: the
+	// Windows service wrapper only invokes --darken-once at real shutdown,
+	// after it killed the resident daemon, and a full blackout is wanted.
+	if (process.platform !== 'linux') return false;
+	try {
+		return readdirSync('/proc').some((pid) => {
+			if (!/^\d+$/.test(pid)) return false;
+			try {
+				return readFileSync(`/proc/${pid}/comm`, 'utf8').trim() === 'opendeck';
+			} catch {
+				return false; // process vanished between readdir and read
+			}
+		});
+	} catch {
+		return false;
+	}
 }
 
 async function waitForOpenDeckExit() {

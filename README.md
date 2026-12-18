@@ -10,7 +10,7 @@ Companion project to [rodecaster-lights-out](https://github.com/akeakeakeake/rod
 |---|---|
 | Linux (systemd user session) | Tested, Arch-based distro on KDE Wayland |
 | macOS | Should work via a LaunchAgent, untested |
-| Windows | Untested; shutdown darkening needs a service wrapper, see below |
+| Windows | Service wrapper included (compiled at install time), untested |
 
 ## Supported devices
 
@@ -62,7 +62,28 @@ The daemon is plain Node plus node-hid and runs on macOS as-is. What is missing 
 
 ### Windows
 
-node-hid works on Windows, so a logon task could restore brightness. The hard part is that windows kills session processes without POSIX signals, so shutdown darkening needs a small service wrapper that catches `SERVICE_CONTROL_SHUTDOWN` and runs the daemon's `--darken-once` mode. rodecaster-lights-out ships such a C# wrapper for its own daemon and the pattern would port over nearly as-is. PRs welcome.
+The daemon is plain Node plus node-hid and runs on Windows as-is; the lifecycle piece has exactly one install method: a small Windows service. Windows kills session processes at power-off without any signal, so the wrapper (`windows/StreamDeckLightsOutService.cs`) runs the daemon from boot, restarts it if it dies, and catches `SERVICE_CONTROL_SHUTDOWN`: it kills the resident daemon, then runs its one-shot mode before power-off:
+
+```
+node streamdeck-lights-out.mjs --darken-once
+```
+
+(fills the LCD black and zeroes the backlight; on Windows there is no `/proc` to poll for OpenDeck, so the one-shot always does the full blackout, which is what you want at a real shutdown). The wrapper is compiled locally with the .NET Framework compiler that ships with every Windows 10/11 machine, nothing third-party is downloaded.
+
+Install from an elevated PowerShell 5.1+, inside a clone of this repo (Node.js LTS must be installed first):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install-service.ps1
+```
+
+The script fetches code and dependencies when nothing is installed yet, compiles the wrapper with `csc.exe`, registers and starts the service, and is safe to re-run for updates. Once this repo gets a public release it will grow a one-liner installer too.
+
+Caveats, all honest and none tested on real hardware:
+
+- SCM allows stopping services only a few seconds at shutdown. The wrapper budgets ~4 seconds for darkening; if that is not enough (or the deck is off), the deck simply stays lit until the next boot, no worse than not installing anything.
+- With Fast Startup the shutdown path may differ; worst case the deck stays lit until the next boot.
+- Service logs live in `C:\ProgramData\streamdeck-lights-out\service.log` (the service runs as SYSTEM). The daemon is stateless: brightness values only, nothing to save or restore.
+- Try it without installing: `StreamDeckLightsOutService.exe --console <repo-dir>` and press Ctrl+C; that runs the exact shutdown sequence on demand.
 
 ## How it works
 
