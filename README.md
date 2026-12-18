@@ -25,6 +25,14 @@ Classic-family 15-key decks speaking Elgato's documented HID protocol ([docs.elg
 
 The 2017 original (PID 0x0060) uses an undocumented legacy protocol and is deliberately excluded. The XL, Neo and Plus families use different report layouts and are not covered; PRs welcome. Verified on a Stream Deck 2019 with firmware AP2 1.03.000.
 
+## Quick install (Linux)
+
+```sh
+curl -fsSL https://github.com/akeakeakeake/streamdeck-lights-out/releases/latest/download/install.sh | bash
+```
+
+Fetches the code, installs dependencies, adds a udev rule only if no existing one covers the deck's USB access, and enables the service. Re-running updates an existing install. Prefer to see what it does first? Read `install.sh`, then run it, or follow the manual steps below.
+
 ## Requirements
 
 - Node.js >= 20 (tested on v26) and npm
@@ -76,7 +84,11 @@ Install from an elevated PowerShell 5.1+, inside a clone of this repo (Node.js L
 powershell -ExecutionPolicy Bypass -File install-service.ps1
 ```
 
-The script fetches code and dependencies when nothing is installed yet, compiles the wrapper with `csc.exe`, registers and starts the service, and is safe to re-run for updates. Once this repo gets a public release it will grow a one-liner installer too.
+The script fetches code and dependencies when nothing is installed yet, compiles the wrapper with `csc.exe`, registers and starts the service, and is safe to re-run for updates. There is also a one-liner for an elevated shell:
+
+```powershell
+irm https://github.com/akeakeakeake/streamdeck-lights-out/releases/latest/download/install-service.ps1 | iex
+```
 
 Caveats, all honest and none tested on real hardware:
 
