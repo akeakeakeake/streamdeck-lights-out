@@ -1,0 +1,23 @@
+[Unit]
+Description=OpenDeck (StreamDeck companion app)
+Documentation=https://opendeck.app
+# OpenDeck claims its HID devices once at startup and never retries, so a cold
+# boot can leave it running without the deck (lit but unresponsive). The
+# ExecStartPre wait script below polls until an Elgato deck node is present
+# and accessible before OpenDeck starts. Skipped silently when OpenDeck is
+# not installed.
+ConditionPathExists=/usr/bin/opendeck
+After=graphical-session.target
+Wants=graphical-session.target
+
+[Service]
+Type=simple
+# Adjust the path if you installed this repo somewhere other than
+# ~/.local/share/streamdeck-lights-out
+ExecStartPre=%h/.local/share/streamdeck-lights-out/systemd/wait-for-streamdeck.sh
+ExecStart=/usr/bin/opendeck --hide
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

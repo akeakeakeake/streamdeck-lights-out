@@ -12,6 +12,8 @@
 #   3. Installs the udev rule for USB HID access only if no existing rule
 #      already covers the deck (asks for admin rights once, if needed)
 #   4. Installs + enables the systemd user service (starts at login)
+#   5. If OpenDeck is present (/usr/bin/opendeck), installs + enables its
+#      user service too, with a boot wait so the deck is claimed on first try
 #
 # Safe to re-run: it updates an existing install and restarts the service.
 # Set SDLO_SKIP_SUDO=1 to skip the privileged udev step (prints manual commands).
@@ -143,6 +145,19 @@ if systemctl --user daemon-reload 2>/dev/null; then
 else
 	warn "systemd user session not reachable here (container? chroot?): start it manually:"
 	warn "  systemctl --user daemon-reload && systemctl --user enable --now $UNIT_NAME"
+fi
+
+# ---------------------------------------------------------------- opendeck unit (optional)
+OPENDECK_UNIT="opendeck.service"
+if [ -x /usr/bin/opendeck ]; then
+	log "installing OpenDeck user service (+ boot device-wait)"
+	cp "$INSTALL_DIR/systemd/$OPENDECK_UNIT" "$HOME/.config/systemd/user/"
+	if systemctl --user daemon-reload 2>/dev/null; then
+		systemctl --user enable "$OPENDECK_UNIT" 2>/dev/null || warn "could not enable $OPENDECK_UNIT"
+		systemctl --user restart "$OPENDECK_UNIT" 2>/dev/null || warn "opendeck failed to start: journalctl --user -u $OPENDECK_UNIT -n 20"
+	fi
+else
+	log "/usr/bin/opendeck not found: skipping OpenDeck unit"
 fi
 
 # ---------------------------------------------------------------- done

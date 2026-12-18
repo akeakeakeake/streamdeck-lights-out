@@ -143,6 +143,7 @@ Caveats, all honest and none tested on real hardware:
 2. Never fill the LCD black while OpenDeck is still rendering: OpenDeck repaints keys only on state changes, so a fill leaves them blank until something happens to redraw them. During development a manual restart of this service blanked a whole deck once; hence the "only fill when opendeck is gone" rule.
 3. OpenDeck does not re-assert brightness when it connects a Classic-family deck (only Plus-family devices get the wake treatment after resume), so the login relight step is required: without it, a deck blacked out by the previous shutdown would stay unlit until someone notices.
 4. An ungraceful power loss (power cut, held power button) means this handler never runs and the deck keeps its last page lit. The fallbacks are OpenDeck's lock-sleep for locked nights and `sleep_timeout_minutes` for idle dimming.
+5. OpenDeck enumerates HID devices once at startup and never retries. On a cold boot the deck can miss that window (hidraw node not usable yet), leaving a lit-but-dead deck until someone restarts OpenDeck. Observed 2026-12-18. The optional `opendeck.service` installed by this repo runs `systemd/wait-for-streamdeck.sh` as `ExecStartPre`: it polls until an Elgato deck node exists and is readable/writable (max `SDLO_WAIT_SECS`, default 30, then starts anyway), so the first enumeration succeeds.
 
 ## Troubleshooting
 
@@ -150,6 +151,7 @@ Caveats, all honest and none tested on real hardware:
 - Deck still lit after shutdown: check `systemctl --user status streamdeck-lights-out` and `journalctl --user -u streamdeck-lights-out -n 20`. The unit must be enabled, and the blackout log lines appear when it stops.
 - Deck dark after login and staying dark: is the service active, and does the journal show a `backlight -> N` line about 8 seconds after login? If not, run `node streamdeck-lights-out.mjs --brighten-once` by hand and read the error.
 - Icons blank but backlight on: something wiped the framebuffer while OpenDeck was alive; restart OpenDeck (`systemctl --user restart opendeck`) to force a full repaint.
+- Deck lit but unresponsive after login: OpenDeck likely missed the device at startup (it never retries). `systemctl --user restart opendeck` forces a reconnect and repaint; installing this repo's `opendeck.service` prevents the miss at boot via the wait script.
 
 ## License
 
