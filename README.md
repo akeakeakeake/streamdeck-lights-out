@@ -62,7 +62,7 @@ The daemon is plain Node plus node-hid and runs on macOS as-is. What is missing 
 
 ### Windows
 
-node-hid works on Windows, so a logon task could restore brightness. The hard part is the same as in the sister project: Windows kills session processes without POSIX signals, so shutdown darkening needs a small service wrapper that catches `SERVICE_CONTROL_SHUTDOWN` and runs the daemon's `--darken-once` mode. rodecaster-lights-out ships such a C# wrapper for its own daemon and the pattern would port over nearly as-is. PRs welcome.
+node-hid works on Windows, so a logon task could restore brightness. The hard part is that windows kills session processes without POSIX signals, so shutdown darkening needs a small service wrapper that catches `SERVICE_CONTROL_SHUTDOWN` and runs the daemon's `--darken-once` mode. rodecaster-lights-out ships such a C# wrapper for its own daemon and the pattern would port over nearly as-is. PRs welcome.
 
 ## How it works
 
