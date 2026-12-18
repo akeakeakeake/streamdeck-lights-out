@@ -1,0 +1,24 @@
+[Unit]
+Description=Stream Deck lights out at shutdown
+Documentation=https://docs.elgato.com/streamdeck/hid/intro
+# Stop ordering: opendeck must exit (and release the USB device) before we
+# send the blackout, so Before=opendeck means we stop *after* it. If your
+# OpenDeck install lives in a different unit name, adjust this line.
+Before=opendeck.service
+After=graphical-session.target
+Wants=graphical-session.target
+
+[Service]
+Type=simple
+# Adjust the path if you installed the repo somewhere other than
+# ~/.local/share/streamdeck-lights-out
+ExecStart=/usr/bin/env node %h/.local/share/streamdeck-lights-out/streamdeck-lights-out.mjs
+Restart=on-failure
+RestartSec=5
+# SIGTERM goes to the daemon, which waits for opendeck to exit, then writes
+# backlight 0 (plus a black fill only when opendeck is confirmed gone)
+# before exiting.
+TimeoutStopSec=15
+
+[Install]
+WantedBy=graphical-session.target

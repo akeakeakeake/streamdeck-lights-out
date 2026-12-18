@@ -1,0 +1,6 @@
+# Elgato Stream Deck HID interface (VID 0fd9, Classic family and friends).
+# Grants the logged-in desktop user access via logind's uaccess ACL,
+# without hardcoding a group name.
+# Install: copy to /etc/udev/rules.d/, then
+#   sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw --action=add
+KERNEL=="hidraw*", ATTRS{idVendor}=="0fd9", TAG+="uaccess"

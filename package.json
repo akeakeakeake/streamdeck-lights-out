@@ -1,0 +1,13 @@
+{
+	"name": "streamdeck-lights-out",
+	"version": "1.0.0",
+	"description": "Keep an Elgato Stream Deck bright while the PC session is on and dark when it shuts down or logs out",
+	"type": "module",
+	"license": "MIT",
+	"engines": {
+		"node": ">=20"
+	},
+	"dependencies": {
+		"node-hid": "^3.4.0"
+	}
+}
