@@ -33,8 +33,8 @@ case "$(uname -s)" in
 	Linux) ;;
 	Darwin)
 		warn "This installer is Linux-only (systemd + udev)."
-		warn "macOS is best-effort and untested: the daemon itself is plain Node"
-		warn "+ node-hid, but there is no LaunchAgent installer yet. See the README."
+		warn "macOS (best-effort, untested):"
+		warn "  curl -fsSL https://github.com/$REPO/releases/latest/download/install-mac.sh | bash"
 		exit 1 ;;
 	MINGW*|MSYS*|CYGWIN*|Windows_NT)
 		warn "This installer is Linux-only (systemd + udev)."

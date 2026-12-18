@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	Stream Deck Lights Out - macOS LaunchAgent (BEST-EFFORT, UNTESTED).
+
+	Install:
+	  mkdir -p ~/.local/share/streamdeck-lights-out   # clone the repo + npm install there first
+	  cp macos/com.streamdeck-lights-out.plist ~/Library/LaunchAgents/
+	  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.streamdeck-lights-out.plist
+
+	Note: plist files get no shell expansion, so we run through a login shell
+	('bash -lc') which resolves $HOME and finds node via your profile PATH.
+	Logs land in /tmp/streamdeck-lights-out.log.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.streamdeck.lights-out</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/bash</string>
+		<string>-lc</string>
+		<string>exec node "$HOME/.local/share/streamdeck-lights-out/streamdeck-lights-out.mjs"</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>/tmp/streamdeck-lights-out.log</string>
+	<key>StandardErrorPath</key>
+	<string>/tmp/streamdeck-lights-out.log</string>
+</dict>
+</plist>

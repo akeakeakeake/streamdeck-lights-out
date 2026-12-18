@@ -9,7 +9,7 @@ Companion project to [rodecaster-lights-out](https://github.com/akeakeakeake/rod
 | OS | Status |
 |---|---|
 | Linux (systemd user session) | Tested, Arch-based distro on KDE Wayland |
-| macOS | Should work via a LaunchAgent, untested |
+| macOS | LaunchAgent installer included (best-effort), untested |
 | Windows | Service wrapper included (compiled at install time), untested |
 
 ## Supported devices
@@ -32,6 +32,24 @@ curl -fsSL https://github.com/akeakeakeake/streamdeck-lights-out/releases/latest
 ```
 
 Fetches the code, installs dependencies, adds a udev rule only if no existing one covers the deck's USB access, and enables the service. Re-running updates an existing install. Prefer to see what it does first? Read `install.sh`, then run it, or follow the manual steps below.
+
+## Quick install (macOS)
+
+```sh
+curl -fsSL https://github.com/akeakeakeake/streamdeck-lights-out/releases/latest/download/install-mac.sh | bash
+```
+
+Fetches the code, installs dependencies and registers a LaunchAgent that starts the daemon at GUI login and darkens the deck at logout/shutdown. Needs no admin rights. Untested on real hardware; details and manual steps in the macOS section below.
+
+## Quick install (Windows)
+
+From an **elevated** PowerShell (Node.js LTS must be installed first):
+
+```powershell
+irm https://github.com/akeakeakeake/streamdeck-lights-out/releases/latest/download/install-service.ps1 | iex
+```
+
+Fetches the code, compiles the small service wrapper from source with the .NET compiler that ships with Windows, and registers the service. Untested on real hardware; caveats in the Windows section below.
 
 ## Requirements
 
@@ -66,7 +84,21 @@ Manage it with `systemctl --user status/restart streamdeck-lights-out`. Logs liv
 
 ### macOS
 
-The daemon is plain Node plus node-hid and runs on macOS as-is. What is missing is a LaunchAgent plist (`RunAtLoad` plus `KeepAlive`) in `~/Library/LaunchAgents`; launchd sends SIGTERM at logout just like systemd, so the blackout handler should work unchanged. Nobody has tested this; open an issue with your logs if you try it.
+The daemon is plain Node plus node-hid and runs on macOS as-is. No udev-style step is needed (vendor HID collections require no special permission there). A LaunchAgent replicates the systemd behaviour: starts at GUI login (`RunAtLoad`), stays alive (`KeepAlive`), and receives SIGTERM at logout/shutdown, which triggers the blackout. On macOS there is no `/proc` to poll for OpenDeck, so the blackout always runs in full there, which is what you want at a real logout anyway.
+
+**One-shot installer** (untested; review `install-mac.sh` first if you like):
+
+```sh
+curl -fsSL https://github.com/akeakeakeake/streamdeck-lights-out/releases/latest/download/install-mac.sh | bash
+```
+
+Or manually:
+
+1. Clone to `~/.local/share/streamdeck-lights-out` and `npm install` there
+2. `cp macos/com.streamdeck-lights-out.plist ~/Library/LaunchAgents/`
+3. `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.streamdeck-lights-out.plist`
+
+Logs go to `/tmp/streamdeck-lights-out.log`. If your deck misbehaves, please open an issue with your macOS version and the log; real-hardware feedback is what turns this from "best-effort" into "supported".
 
 ### Windows
 
