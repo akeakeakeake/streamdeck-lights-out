@@ -77,8 +77,7 @@ node-hid works on Windows, so a logon task could restore brightness. The hard pa
 1. Upstream OpenDeck has no lights-out at shutdown. Its settings only include `sleep_when_computer_locked` and `sleep_timeout_minutes`, and the shutdown power event is an empty handler by design. This daemon exists to fill that gap.
 2. Never fill the LCD black while OpenDeck is still rendering: OpenDeck repaints keys only on state changes, so a fill leaves them blank until something happens to redraw them. During development a manual restart of this service blanked a whole deck once; hence the "only fill when opendeck is gone" rule.
 3. OpenDeck does not re-assert brightness when it connects a Classic-family deck (only Plus-family devices get the wake treatment after resume), so the login relight step is required: without it, a deck blacked out by the previous shutdown would stay unlit until someone notices.
-4. The deck keeps receiving USB standby power after the PC is off, which is why darkness must be commanded actively instead of assumed. Brightness 0 reads as fully off because LCD keys do not emit light on their own.
-5. An ungraceful power loss (power cut, held power button) means this handler never runs and the deck keeps its last page lit. The fallbacks are OpenDeck's lock-sleep for locked nights and `sleep_timeout_minutes` for idle dimming.
+4. An ungraceful power loss (power cut, held power button) means this handler never runs and the deck keeps its last page lit. The fallbacks are OpenDeck's lock-sleep for locked nights and `sleep_timeout_minutes` for idle dimming.
 
 ## Troubleshooting
 
