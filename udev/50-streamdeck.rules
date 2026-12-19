@@ -4,3 +4,8 @@
 # Install: copy to /etc/udev/rules.d/, then
 #   sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw --action=add
 KERNEL=="hidraw*", ATTRS{idVendor}=="0fd9", TAG+="uaccess"
+
+# Note: uaccess-only grants depend on an active session. During shutdown
+# teardown the ACL can be gone before our blackout runs (EACCES in the
+# journal, deck stays lit at night). If that happens, add a static group
+# rule for VID 0fd9; see the README Troubleshooting section.

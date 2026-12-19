@@ -148,6 +148,13 @@ Caveats, all honest and none tested on real hardware:
 ## Troubleshooting
 
 - EACCES on `/dev/hidraw*`: install the udev rule (install step 2), reload, replug the deck.
+- The journal shows `Permission denied` when the blackout runs at shutdown, although everything works during the day: your access rules are most likely uaccess-only (the opendeck package ships exactly those), and logind strips session ACLs during teardown before the blackout handler runs. Fix it with a static group rule that does not depend on session state, e.g. `/etc/udev/rules.d/45-streamdeck-static.rules`:
+
+  ```
+  KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0fd9", MODE="0660", GROUP="yourgroup"
+  ```
+
+  (`id -gn` tells you the group), then `sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw --action=add`. The daemon retries a few times on its own, but a static grant is what makes shutdown deterministic.
 - Deck still lit after shutdown: check `systemctl --user status streamdeck-lights-out` and `journalctl --user -u streamdeck-lights-out -n 20`. The unit must be enabled, and the blackout log lines appear when it stops.
 - Deck dark after login and staying dark: is the service active, and does the journal show a `backlight -> N` line about 8 seconds after login? If not, run `node streamdeck-lights-out.mjs --brighten-once` by hand and read the error.
 - Icons blank but backlight on: something wiped the framebuffer while OpenDeck was alive; restart OpenDeck (`systemctl --user restart opendeck`) to force a full repaint.

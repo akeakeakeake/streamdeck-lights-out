@@ -44,6 +44,8 @@ const BRIGHTNESS_ON = clamp(Number.isFinite(envBrightness) ? envBrightness : 100
 const STARTUP_DELAY_MS = 8_000;  // give OpenDeck time to connect and render first
 const OPENDECK_WAIT_MS = 4_000;  // let opendeck exit before we touch the device
 const HARD_EXIT_MS = 12_000;     // must stay below the unit's TimeoutStopSec
+const OPEN_RETRIES = 3;          // teardown races can strip access briefly
+const OPEN_RETRY_DELAY_MS = 500;
 
 function clamp(n, lo, hi) {
 	return Math.min(hi, Math.max(lo, n));
@@ -64,11 +66,23 @@ function findDeck() {
 	return null;
 }
 
-function openDeck() {
-	const d = findDeck();
-	if (!d) return null;
-	log(`opening ${d.product ?? 'Stream Deck'} at ${d.path}`);
-	return new HID.HID(d.path);
+async function openDeck() {
+	let lastErr = null;
+	for (let attempt = 1; attempt <= OPEN_RETRIES; attempt++) {
+		const d = findDeck();
+		if (!d) return null;
+		try {
+			log(`opening ${d.product ?? 'Stream Deck'} at ${d.path}`);
+			return new HID.HID(d.path);
+		} catch (err) {
+			// A shutdown teardown can strip access right before our handler
+			// runs (e.g. logind dropping uaccess ACLs); retry briefly in case
+			// it comes back, then let the caller report the failure cleanly.
+			lastErr = err;
+			if (attempt < OPEN_RETRIES) await sleep(OPEN_RETRY_DELAY_MS);
+		}
+	}
+	throw lastErr;
 }
 
 function sendFeature(dev, bytes) {
@@ -78,33 +92,49 @@ function sendFeature(dev, bytes) {
 }
 
 async function darken({ fillBlack }) {
-	const dev = openDeck();
+	let dev;
+	try {
+		dev = await openDeck();
+	} catch (err) {
+		log(`darken failed: cannot open the deck (${err.message}), it will stay lit`);
+		return false;
+	}
 	if (!dev) {
 		log('no deck present, nothing to darken');
-		return;
+		return true;
 	}
 	try {
 		if (fillBlack) sendFeature(dev, [0x03, 0x05, 0x00, 0x00, 0x00]);
 		sendFeature(dev, [0x03, 0x08, 0x00]); // backlight off
 		log(fillBlack ? 'LCD black, backlight 0' : 'backlight 0 (content preserved)');
+		return true;
 	} catch (err) {
 		log(`darken failed: ${err.message}`);
+		return false;
 	} finally {
 		dev.close();
 	}
 }
 
 async function brighten() {
-	const dev = openDeck();
+	let dev;
+	try {
+		dev = await openDeck();
+	} catch (err) {
+		log(`brighten failed: cannot open the deck (${err.message})`);
+		return false;
+	}
 	if (!dev) {
 		log('no deck present, nothing to brighten');
-		return;
+		return true;
 	}
 	try {
 		sendFeature(dev, [0x03, 0x08, Math.round(BRIGHTNESS_ON)]);
 		log(`backlight -> ${BRIGHTNESS_ON}`);
+		return true;
 	} catch (err) {
 		log(`brighten failed: ${err.message}`);
+		return false;
 	} finally {
 		dev.close();
 	}
@@ -142,12 +172,12 @@ async function waitForOpenDeckExit() {
 const mode = process.argv[2];
 if (mode === '--darken-once') {
 	// Manual mode: same rule as the daemon, never wipe a live framebuffer
-	await darken({ fillBlack: !opendeckRunning() });
-	process.exit(0);
+	const ok = await darken({ fillBlack: !opendeckRunning() });
+	process.exit(ok ? 0 : 1);
 }
 if (mode === '--brighten-once') {
-	await brighten();
-	process.exit(0);
+	const ok = await brighten();
+	process.exit(ok ? 0 : 1);
 }
 
 // Resident daemon: restore brightness shortly after login, blackout when
@@ -168,8 +198,10 @@ process.on('SIGTERM', async () => {
 		// instance restores it seconds later.
 		log(`opendeck still running after ${OPENDECK_WAIT_MS}ms, preserving content`);
 	}
-	await darken({ fillBlack: opendeckGone });
-	process.exit(0);
+	const ok = await darken({ fillBlack: opendeckGone });
+	// Exit non-zero when the blackout did not land, so the journal records
+	// the failure honestly instead of a clean-looking stop
+	process.exit(ok ? 0 : 1);
 });
 
 // Nothing else holds the event loop open while idle
